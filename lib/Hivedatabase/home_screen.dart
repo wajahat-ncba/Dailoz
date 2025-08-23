@@ -1,14 +1,15 @@
 import 'package:flutter/material.dart';
 import '../loginscreen/Change_password_screen.dart';
 import '../loginscreen/login_screen.dart';
+import '../loginscreen/user_screen.dart';
+import '../Database/database_file.dart' as authDb;
 import 'add_task.dart';
 import 'database_helper.dart';
 import 'task_list_screen.dart';
-// Add this import
 
 class HomeScreen extends StatefulWidget {
   final String userName;
-  final Map<String, dynamic>? userData; // Optional: for additional user data
+  final Map<String, dynamic>? userData;
 
   const HomeScreen({
     Key? key,
@@ -23,6 +24,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   bool isLoading = true;
   late String displayName;
+  final authDb.DatabaseHelper _authDbHelper = authDb.DatabaseHelper();
 
   @override
   void initState() {
@@ -32,10 +34,9 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   void _initializeDisplayName() {
-    // Extract first name if it's a full name, otherwise use the whole name
     displayName = widget.userName;
     if (displayName.contains(' ')) {
-      displayName = displayName.split(' ')[0]; // Get first name only
+      displayName = displayName.split(' ')[0];
     }
   }
 
@@ -75,71 +76,28 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  void _showUserMenu() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (context) => Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+  void _navigateToUsernameCreation() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => UsernameCreationScreen(
+          email: widget.userData?['email'] ?? '',
+          fullName: widget.userName,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Padding(
-              padding: EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  CircleAvatar(
-                    radius: 40,
-                    backgroundColor: Color(0xFF4A5568),
-                    child: Text(
-                      displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 30,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: 15),
-                  Text(
-                    widget.userName,
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF2D3748),
-                    ),
-                  ),
-                  SizedBox(height: 20),
-                  ListTile(
-                    leading: Icon(Icons.lock_outline, color: Color(0xFF4A5568)),
-                    title: Text('Change Password'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => ChangePasswordScreen(
-                            userIdentifier: widget.userName,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  ListTile(
-                    leading: Icon(Icons.logout, color: Colors.red),
-                    title: Text('Logout', style: TextStyle(color: Colors.red)),
-                    onTap: () {
-                      Navigator.pop(context);
-                      _showLogoutConfirmation();
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ],
+      ),
+    ).then((_) {
+      // Refresh the screen after returning from username creation
+      setState(() {});
+    });
+  }
+
+  void _navigateToChangePassword() {
+    String identifier = widget.userData?['email'] ?? widget.userName;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => ChangePasswordScreen(
+          userIdentifier: identifier,
         ),
       ),
     );
@@ -158,11 +116,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           TextButton(
             onPressed: () {
-              Navigator.pop(context); // Close dialog
+              Navigator.pop(context);
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => LoginScreen()),
-                    (route) => false, // Clear all routes
+                    (route) => false,
               );
             },
             child: Text('Logout', style: TextStyle(color: Colors.red)),
@@ -170,6 +128,18 @@ class _HomeScreenState extends State<HomeScreen> {
         ],
       ),
     );
+  }
+
+  Future<bool> _hasUsername() async {
+    try {
+      String email = widget.userData?['email'] ?? '';
+      if (email.isNotEmpty) {
+        return await _authDbHelper.hasUsername(email);
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
   }
 
   @override
@@ -184,13 +154,53 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F7FA),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFFF5F7FA),
+        elevation: 0,
+        leading: Builder(
+          builder: (context) => IconButton(
+            icon: Icon(Icons.menu, color: Color(0xFF2D3748)),
+            onPressed: () => Scaffold.of(context).openDrawer(),
+          ),
+        ),
+        title: Text(
+          'Hi, $displayName',
+          style: TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+            color: Color(0xFF2D3748),
+          ),
+        ),
+        actions: [
+          CircleAvatar(
+            radius: 20,
+            backgroundColor: Color(0xFF4A5568),
+            child: Text(
+              displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+          SizedBox(width: 16),
+        ],
+      ),
+      drawer: _buildDrawer(),
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildHeader(),
+              Text(
+                "Let's make this day productive",
+                style: TextStyle(
+                  fontSize: 16,
+                  color: Color(0xFF718096),
+                ),
+              ),
               SizedBox(height: 30),
               _buildTaskTitle(),
               SizedBox(height: 20),
@@ -207,46 +217,95 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildHeader() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Hi, $displayName',
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF2D3748),
-              ),
+  Widget _buildDrawer() {
+    return Drawer(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          DrawerHeader(
+            decoration: BoxDecoration(
+              color: Color(0xFF6dbefe),
             ),
-            Text(
-              "Let's make this day productive",
-              style: TextStyle(
-                fontSize: 16,
-                color: Color(0xFF718096),
-              ),
-            ),
-          ],
-        ),
-        GestureDetector(
-          onTap: _showUserMenu,
-          child: CircleAvatar(
-            radius: 25,
-            backgroundColor: Color(0xFF4A5568),
-            child: Text(
-              displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CircleAvatar(
+                  radius: 30,
+                  backgroundColor: Colors.white,
+                  child: Text(
+                    displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
+                    style: TextStyle(
+                      color: Color(0xFF6dbefe),
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                SizedBox(height: 10),
+                Text(
+                  widget.userName,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  widget.userData?['email'] ?? '',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 14,
+                  ),
+                ),
+              ],
             ),
           ),
-        ),
-      ],
+          FutureBuilder<bool>(
+            future: _hasUsername(),
+            builder: (context, snapshot) {
+              bool hasUsername = snapshot.data ?? false;
+              return ListTile(
+                leading: Icon(
+                  hasUsername ? Icons.edit : Icons.person_add,
+                  color: Color(0xFF4A5568),
+                ),
+                title: Text(hasUsername ? 'Edit Username' : 'Create Username'),
+                subtitle: Text(
+                  hasUsername
+                      ? 'Change your username'
+                      : 'Create a unique username',
+                  style: TextStyle(fontSize: 12),
+                ),
+                onTap: () {
+                  Navigator.pop(context);
+                  _navigateToUsernameCreation();
+                },
+              );
+            },
+          ),
+          Divider(),
+          ListTile(
+            leading: Icon(Icons.lock_outline, color: Color(0xFF4A5568)),
+            title: Text('Change Password'),
+            subtitle: Text('Update your password', style: TextStyle(fontSize: 12)),
+            onTap: () {
+              Navigator.pop(context);
+              _navigateToChangePassword();
+            },
+          ),
+          Divider(),
+          ListTile(
+            leading: Icon(Icons.logout, color: Colors.red),
+            title: Text('Logout', style: TextStyle(color: Colors.red)),
+            subtitle: Text('Sign out of your account', style: TextStyle(fontSize: 12)),
+            onTap: () {
+              Navigator.pop(context);
+              _showLogoutConfirmation();
+            },
+          ),
+        ],
+      ),
     );
   }
 

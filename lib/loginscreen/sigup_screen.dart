@@ -1,7 +1,7 @@
-
 import 'package:daily_activities/loginscreen/user_screen.dart';
 import 'package:flutter/material.dart';
 import '../Database/database_file.dart';
+import '../Hivedatabase/home_screen.dart';
 
 class SigupScreen extends StatefulWidget {
   const SigupScreen({super.key});
@@ -99,13 +99,13 @@ class _SigupScreenState extends State<SigupScreen> {
         // Wait a moment for the success message to show
         await Future.delayed(Duration(seconds: 1));
 
-        // Navigate to username creation screen
+        // Navigate directly to home screen instead of username creation
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => UsernameCreationScreen(
-              email: _emailController.text.trim(),
-              fullName: _fullNameController.text.trim(),
+            builder: (_) => HomeScreen(
+              userName: _fullNameController.text.trim(),
+              userData: user,
             ),
           ),
         );
